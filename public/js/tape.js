@@ -1,6 +1,6 @@
 import { num } from './feed.js';
 // Draws the tape: three lanes of solid blocks that slide into one.
-const LEN = { eth: 3.3, cel: 1.5, sol: .26 }, LANE = { eth: -4.7, cel: 0, sol: 4.7 };
+const LEN = { eth: 3.3, cel: 1.5, sol: .38 }, LANE = { eth: -4.7, cel: 0, sol: 4.7 };
 const HW = 1.45, RATE = 2.2, GROUND = [223, 226, 222];
 // top, right side, front, back facet, left facet, right facet, text
 const TINT = {
@@ -8,15 +8,25 @@ const TINT = {
   cel: [[146, 78, 252], [112, 38, 226], [84, 20, 184], null, null, null, [255, 255, 255]],
   sol: [[20, 241, 149], [10, 192, 118], [6, 148, 92], null, null, null, [3, 46, 29]]
 };
+// Add a line here for each logo file placed in /logos.
+const LOGOS = [['eth', 'ethereum.png', '#fff'], ['cel', 'celestia.png', '#fff'], ['sol', 'solana.png', '#03301f']];
 const height = (b) => b.chain === 'eth' ? .95 + b.gas / 100 * 1.15 : b.chain === 'cel' ? .62 + Math.min(1.3, Math.sqrt(b.bytes / 473299)) * .95 : .5;
 const clamp = (x) => Math.min(1, Math.max(0, x)), smooth = (p) => p * p * p * (p * (6 * p - 15) + 10);
 
 export class Tape {
   constructor(canvas, { film = false } = {}) {
-    this.c = canvas; this.film = film; this.list = []; this.end = 0; this.last = null; this.off = null; this.hits = [];
+    this.c = canvas; this.film = film; this.list = []; this.end = 0; this.last = null; this.group = null; this.off = null; this.hits = [];
     this.intro = 0; this.logos = {}; this.over = null; this.held = false;
     // Official logo files, if they have been added to /logos.
-    for (const [k, n] of [['eth', 'ethereum'], ['cel', 'celestia'], ['sol', 'solana']]) { const i = new Image(); i.onload = () => { this.logos[k] = i; }; i.src = '/logos/' + n + '.svg'; }
+    for (const [k, n, ink] of LOGOS) {
+      const i = new Image(); i.src = new URL('../logos/' + n, import.meta.url);
+      i.onload = () => { // one flat colour, so the logo reads on the block
+        const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = i.naturalWidth || 512; c.height = i.naturalHeight || 512;
+        g.drawImage(i, 0, 0, c.width, c.height); g.globalCompositeOperation = 'source-in'; g.fillStyle = ink; g.fillRect(0, 0, c.width, c.height); this.logos[k] = [360, 130, 56].map((h) => { // smaller copies keep distant logos smooth
+          const m = document.createElement('canvas'), q = m.getContext('2d'); m.height = h; m.width = Math.round(h * c.width / c.height); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, m.width, m.height); return m;
+        });
+      };
+    }
     this.still = matchMedia('(prefers-reduced-motion: reduce)');
     this.visible = true; new IntersectionObserver((e) => { this.visible = e[0].isIntersecting; }).observe(canvas);
     const loop = (now) => { if (this.visible) this.frame(now); this.raf = requestAnimationFrame(loop); };
@@ -26,8 +36,11 @@ export class Tape {
     for (const b of blocks) {
       const l = this.last;
       if (l && l.chain !== b.chain) this.end += b.chain === 'sol' || l.chain === 'sol' ? .3 : .05;
-      else if (l && b.chain === 'sol' && b.id % 4 === 0) this.end += .2; // a leader has four slots in a row
-      this.list.push({ b, lead: !l || l.chain !== b.chain, s: this.end, w: LEN[b.chain], h: height(b) }); this.end += LEN[b.chain] + .12; this.last = b;
+      else if (l && b.chain === 'sol' && b.id % 4 === 0) this.end += .2;
+      // A leader has four slots in a row: they sit together as one plate.
+      const same = l && b.chain === 'sol' && l.chain === 'sol' && b.id % 4 !== 0;
+      if (!same) this.group = { s: this.end, n: 0 }; this.group.n++;
+      this.list.push({ b, g: this.group, lead: !l || l.chain !== b.chain, s: this.end, w: LEN[b.chain], h: height(b) }); this.end += LEN[b.chain] + (b.chain === 'sol' ? 0 : .12); this.last = b;
     }
   }
   clear() { this.list = []; this.end = 0; this.last = null; this.off = null; }
@@ -64,7 +77,7 @@ export class Tape {
     const seam = -20 + e * 21, A = [];
     for (const i of this.list) {
       const x = i.s - this.off - 12; if (x > 58 || x < -13) continue;
-      A.push({ ...i, x, z: LANE[i.b.chain] * smooth(clamp((x - seam) / 11)) });
+      A.push({ ...i, x, z: LANE[i.b.chain] * smooth(clamp((i.g.s - this.off - 12 - seam) / 11)) });
     }
     A.sort((a, b) => b.x - a.x);
     const path = (P) => { P.forEach((v, i) => i ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1])); g.closePath(); };
@@ -74,12 +87,9 @@ export class Tape {
       g.save(); g.transform((b[0] - a[0]) * k, (b[1] - a[1]) * k, (a[0] - h[0]) * k, (a[1] - h[1]) * k, a[0], a[1]); draw(); g.restore();
     };
     const FONT = "px 'Hanken Grotesk', Helvetica, Arial, sans-serif", Z = [0, 0, 1], Y = [0, 1, 0], X = [1, 0, 0];
-    // A face carries the chain's logo, when there is one, then its label. Units are 1/100 of a block unit.
-    const face = (k, label, o, r, s, color) => plane(o, r, Y, () => {
-      let x = 0; const l = this.logos[k];
-      if (l) { const h = s * 1.25, w = h * (l.width / l.height || 1); g.drawImage(l, 0, -h + s * .24, w, h); x = w + s * .35; }
-      g.font = '600 ' + s + FONT; g.fillStyle = color; g.fillText(label, x, 0);
-    });
+    // A label on a face. Units are 1/100 of a block unit.
+    const face = (label, o, r, s, color) => plane(o, r, Y, () => { g.font = '600 ' + s + FONT; g.fillStyle = color; g.fillText(label, 0, 0); });
+    const near = W * d / 1440, level = (x) => { const n = near * 14 / (x + 20); return n > .75 ? 0 : n > .32 ? 1 : 2; };
     const shear = (k) => k === 'sol' ? .3 : 0;
     for (let i = 0; i < 16; i++) {
       const o = .04 + i * .058; g.beginPath();
@@ -100,19 +110,28 @@ export class Tape {
         const A2 = pr(x0 + cut, h, z0 + cut), B2 = pr(x1 - cut, h, z0 + cut), C2 = pr(x1 - cut, h, z1 - cut), D2 = pr(x0 + cut, h, z1 - cut);
         fill(k[3], a, B, B2, A2); fill(k[1], B, c2, C2, B2); fill(k[4], a, d2, D2, A2); fill(k[5], d2, c2, C2, D2); fill(k[0], A2, B2, C2, D2);
         g.beginPath(); path([A2, B2, C2, D2]); g.moveTo(...d2); g.lineTo(...D2); g.stroke();
-        if (text) { face('', num(b.b.id), [x0 + .2, .2, z1], X, 52, k[6]); face(kc, 'Ethereum', [x0, .2, z0 + .2], Z, this.logos.eth ? 44 : 52, k[6]); }
+        const logo = this.logos.eth?.[level(b.x)];
+        if (logo) { const deep = b.w - 1.3, wide = Math.min(1.9, deep * logo.width / logo.height); g.save(); g.globalAlpha = 1 - fog; plane([x0 + .65, h, b.z - wide / 2], Z, X, () => g.drawImage(logo, 0, -deep * 100, wide * 100, wide * logo.height / logo.width * 100)); g.restore(); }
+        if (text) { face(num(b.b.id), [x0 + .2, .2, z1], X, 52, k[6]); face('Ethereum', [x0, .2, z0 + .2], Z, 52, k[6]); }
         this.hits.push([b.b, [a, A2, B2, B, c2, m2, m1, m0]]);
       } else {
         fill(k[0], a, B, c2, d2);
         g.beginPath(); g.moveTo(...a); g.lineTo(...d2); g.lineTo(...c2); g.stroke();
         if (kc === 'cel') {
           g.strokeStyle = 'rgba(225,205,255,' + .5 * (1 - fog) + ')'; g.beginPath();
-          for (let i = 1; i < 4; i++) { const u = x0 + b.w * i / 4; g.moveTo(...pr(u, h, z0)); g.lineTo(...pr(u, h, z1)); g.lineTo(...pr(u, 0, z1)); }
-          for (let i = 1; i < 8; i++) { const v = z0 + 2 * HW * i / 8; g.moveTo(...pr(x0, h, v)); g.lineTo(...pr(x1, h, v)); }
+          const plain = !this.logos.cel; // the logo takes the place of the grid on top
+          for (let i = 1; i < 4; i++) { const u = x0 + b.w * i / 4; if (plain) { g.moveTo(...pr(u, h, z0)); g.lineTo(...pr(u, h, z1)); } else g.moveTo(...pr(u, h, z1)); g.lineTo(...pr(u, 0, z1)); }
+          if (plain) for (let i = 1; i < 8; i++) { const v = z0 + 2 * HW * i / 8; g.moveTo(...pr(x0, h, v)); g.lineTo(...pr(x1, h, v)); }
           for (let v = h - .37; v > .1; v -= .37) { g.moveTo(...pr(x0, v, z1)); g.lineTo(...pr(x1, v, z1)); }
           g.stroke();
-          if (text) face(kc, num(b.b.id), [x0, .16, z0 + .2], Z, this.logos.cel ? 40 : 46, k[6]);
-        } else if (text && !b.b.sim && b.lead && b.z > 3.8) face(kc, num(b.b.id), [x0 - .02, .12, z0 + .2], [-q / (2 * HW), 0, 1], 34, k[6]);
+          if (text) face(num(b.b.id), [x0, .16, z0 + .2], Z, 46, k[6]);
+        } else if (text && !b.b.sim && b.lead && b.z > 3.8) face(num(b.b.id), [x0 - .02, .12, z0 + .2], [-q / (2 * HW), 0, 1], 34, k[6]);
+        const logo = this.logos[kc]?.[level(b.x)];
+        if (logo && (kc === 'cel' || (b.s === b.g.s && b.g.n > 2))) {
+          const deep = kc === 'cel' ? b.w - .22 : b.g.n * .38 - .34, wide = Math.min(2.3, deep * logo.width / logo.height), start = kc === 'cel' ? .11 : .17;
+          g.save(); g.globalAlpha = 1 - fog;
+          plane([x0 + start - q / 2, h, b.z - wide / 2], [-q / (2 * HW), 0, 1], X, () => g.drawImage(logo, 0, -deep * 100, wide * 100, deep * 100)); g.restore();
+        }
         this.hits.push([b.b, [a, B, c2, m2, m1, m0]]);
       }
     }
