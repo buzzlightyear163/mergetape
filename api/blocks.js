@@ -4,7 +4,7 @@ const list = (env, ...d) => [process.env[env], ...d].filter(Boolean);
 const ETH = list('ETH_RPC_URL', 'https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org');
 const CEL = list('CELESTIA_RPC_URL', 'https://celestia-rpc.publicnode.com', 'https://rpc.celestia.pops.one');
 const SOL = list('SOLANA_RPC_URL', 'https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com');
-const SLOTS = 96;
+const SLOTS = 180; // about 38 seconds at 0.2 s a slot
 
 async function post(url, body, ms = 5000) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
@@ -57,9 +57,11 @@ const solana = () => first(SOL, async (u) => {
     call(u, 'getBlocks', [tip - SLOTS, tip, c]),
     call(u, 'getSlotLeaders', [tip - SLOTS, SLOTS + 1]).catch(() => null)
   ]);
-  const opt = { ...c, encoding: 'json', transactionDetails: 'none', rewards: false, maxSupportedTransactionVersion: 0 };
+  const opt = { ...c, encoding: 'json', transactionDetails: 'none', rewards: false, maxSupportedTransactionVersion: 1 };
+  const stop = Date.now() + 7000;
   // Newest first, so a slow or limited endpoint still gives an unbroken recent run.
-  await pool(slots.filter((s) => !seen.sol.has(s)).reverse(), 12, async (s) => {
+  await pool(slots.filter((s) => !seen.sol.has(s)).reverse(), 16, async (s) => {
+    if (Date.now() > stop) return;
     try {
       const b = await call(u, 'getBlock', [s, opt]);
       if (b && b.blockTime) seen.sol.set(s, { id: s, t: b.blockTime, hash: b.blockhash, height: b.blockHeight, leader: leaders ? leaders[s - (tip - SLOTS)] : null });

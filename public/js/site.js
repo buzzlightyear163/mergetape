@@ -1,6 +1,7 @@
 import { CONFIG } from './config.js';
 import { Feed, CHAINS, num, size, clock, about } from './feed.js';
 import { Tape } from './tape.js';
+import { costs, cheapest, money, SAVED } from './cost.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const el = (t, cls, text) => { const n = document.createElement(t); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
@@ -57,6 +58,32 @@ function hero(feed) {
   box.addEventListener('closed', () => { $('.key').style.visibility = ''; });
 }
 
+// Live price of posting data, the reason for a meta blockchain in the first place.
+if ($('#meter')) meter();
+function meter() {
+  const label = { 10000: '10 KB', 100000: '100 KB', 1000000: '1 MB' }; let bytes = 1e6, data = null, at = null;
+  const draw = () => {
+    if (!data) return;
+    const c = costs(data, bytes), keys = Object.keys(c), low = cheapest(c), top = Math.max(...Object.values(c));
+    if (!low) return;
+    $('#low-name').textContent = CHAINS[low].name; $('#low-size').textContent = label[bytes]; $('#low-cost').textContent = money(c[low]);
+    for (const k of ['eth', 'cel', 'sol']) {
+      const row = $('#m-' + k), on = keys.includes(k); row.classList.toggle('low', k === low);
+      $('.fill', row).style.width = on ? Math.max(3, c[k] / top * 100) + '%' : '0';
+      $('.cost', row).textContent = on ? money(c[k]) : 'Not available';
+      const x = on ? c[k] / c[low] : 0; $('.times', row).textContent = k === low ? 'Cheapest now' : !on ? 'No price right now' : x < 1.05 ? 'About the same' : (x < 10 ? x.toFixed(1) : num(Math.round(x))) + ' times the price';
+    }
+    const h = costs(data, 1e6), hl = cheapest(h), n = $('#now'); n.hidden = false; $('#now-text').textContent = 'Cheapest for 1 MB now: ' + CHAINS[hl].name + ', ' + money(h[hl]); $('.dot', n).className = 'dot ' + hl;
+    $('#cost-state').textContent = data.saved ? 'Live prices unreachable. Showing fees from 27 December 2026.' : 'Live. Updated ' + clock(at) + ' UTC.';
+  };
+  $$('[data-size]').forEach((n) => { n.onclick = () => { bytes = +n.dataset.size; $$('[data-size]').forEach((m) => m.setAttribute('aria-pressed', m === n)); draw(); }; });
+  const load = async () => {
+    try { const r = await fetch('/api/cost', { signal: AbortSignal.timeout(12000) }); if (!r.ok) throw 0; const j = await r.json(); if (!j.usd || !(j.eth || j.cel)) throw 0; data = j; at = j.at; } catch { if (!data) data = SAVED; }
+    draw(); setTimeout(load, document.hidden ? 60000 : 20000);
+  };
+  load();
+}
+
 function counters(feed) {
   const put = () => { const c = feed.count; $('#n-all').textContent = num(c.eth + c.cel + c.sol); for (const k of ['eth', 'cel', 'sol']) $('#n-' + k).textContent = num(c[k]); };
   feed.addEventListener('tape', put); put();
@@ -68,6 +95,10 @@ function explorer(feed) {
     if (table.contains(document.activeElement) && document.activeElement.matches('button:focus-visible')) return; // keep keyboard focus in place
     const src = paused ? snap : feed.tape, out = [];
     for (let i = src.length - 1; i >= 0 && out.length < max; i--) { const b = src[i]; if (only && b.chain !== only) continue; if (find && !String(b.id).includes(find) && !(b.hash || '').toLowerCase().includes(find)) continue; out.push(b); }
+    if (table.dataset.mix != null) { // front page: a few from each chain, still in tape order
+      out.length = 0; const left = { eth: 2, cel: 4, sol: 4 };
+      for (let i = src.length - 1; i >= 0 && out.length < max; i--) if (left[src[i].chain]-- > 0) out.push(src[i]);
+    }
     $('#none').hidden = !!out.length; $('#none').textContent = src.length ? 'No block on the tape matches that. The tape holds blocks merged since you opened this page.' : 'The first blocks arrive in a few seconds.';
     table.replaceChildren(...out.map((b) => {
       const c = CHAINS[b.chain], tr = el('tr', b.chain + '-row'), td = (cls, t) => { const n = el('td', cls, t); tr.append(n); return n; };

@@ -5,7 +5,7 @@ export default async function handler(req, res) {
   if (!Number.isSafeInteger(n) || n < 1) return res.status(400).json({ error: 'Slot must be a number' });
   for (const u of SOL) {
     try {
-      const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(7000), body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getBlock', params: [n, { commitment: 'confirmed', encoding: 'json', transactionDetails: 'signatures', rewards: false, maxSupportedTransactionVersion: 0 }] }) });
+      const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(7000), body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getBlock', params: [n, { commitment: 'confirmed', encoding: 'json', transactionDetails: 'signatures', rewards: false, maxSupportedTransactionVersion: 1 }] }) });
       const b = (await r.json()).result;
       if (!b) continue;
       res.setHeader('cache-control', 'public, s-maxage=86400');

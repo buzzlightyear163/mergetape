@@ -1,7 +1,7 @@
 import { num } from './feed.js';
 // Draws the tape: three lanes of solid blocks that slide into one.
 const LEN = { eth: 3.3, cel: 1.5, sol: .38 }, LANE = { eth: -4.7, cel: 0, sol: 4.7 };
-const HW = 1.45, RATE = 2.2, GROUND = [223, 226, 222];
+const HW = 1.45, RATE = 3.2, GROUND = [223, 226, 222];
 // top, right side, front, back facet, left facet, right facet, text
 const TINT = {
   eth: [[112, 140, 242], [72, 97, 204], [48, 68, 160], [140, 163, 248], [60, 82, 182], [88, 114, 224], [255, 255, 255]],

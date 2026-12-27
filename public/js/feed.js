@@ -46,7 +46,7 @@ export class Feed extends EventTarget {
       const z = lap * 48.02;
       eth.forEach((b, i) => this.m.add('eth', [{ id: 26720815 + i, key: 'eth' + lap + '-' + i, t: t0 + z + i * 12, tx: b[0], gas: b[1], blobs: b[2] }]));
       cel.forEach((b, i) => this.m.add('cel', [{ id: 17190995 + i, key: 'cel' + lap + '-' + i, t: t0 + z + .8 + i * 2.8248, tx: b[0], bytes: b[1] }]));
-      this.m.add('sol', Array.from({ length: 120 }, (_, i) => ({ id: i + lap * 120, t: t0 + z + .2 + i * .4, sim: true })));
+      this.m.add('sol', Array.from({ length: 240 }, (_, i) => ({ id: i + lap * 240, t: t0 + z + .1 + i * .2, sim: true })));
       lap++;
     };
     add(); add();
