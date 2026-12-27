@@ -60,13 +60,20 @@ const solana = () => first(SOL, async (u) => {
   const opt = { ...c, encoding: 'json', transactionDetails: 'none', rewards: false, maxSupportedTransactionVersion: 1 };
   const stop = Date.now() + 7000;
   // Newest first, so a slow or limited endpoint still gives an unbroken recent run.
-  await pool(slots.filter((s) => !seen.sol.has(s)).reverse(), 16, async (s) => {
+  const read = async (s) => {
     if (Date.now() > stop) return;
     try {
       const b = await call(u, 'getBlock', [s, opt]);
       if (b && b.blockTime) seen.sol.set(s, { id: s, t: b.blockTime, hash: b.blockhash, height: b.blockHeight, leader: leaders ? leaders[s - (tip - SLOTS)] : null });
-    } catch { /* tried again on the next request */ }
-  });
+    } catch { /* tried again below */ }
+  };
+  // A public endpoint sometimes drops a call, so missing slots get two more tries.
+  for (let n = 0; n < 3; n++) {
+    const missing = slots.filter((s) => !seen.sol.has(s)).reverse();
+    if (!missing.length || Date.now() > stop) break;
+    if (n) await new Promise((r) => setTimeout(r, 150));
+    await pool(missing, n ? 6 : 16, read);
+  }
   trim(seen.sol, 600);
   const out = [];
   for (const s of slots.reverse()) { const b = seen.sol.get(s); if (b) out.push(b); else if (out.length) break; }
