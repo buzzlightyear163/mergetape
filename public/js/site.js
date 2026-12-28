@@ -7,7 +7,11 @@ const el = (t, cls, text) => { const n = document.createElement(t); if (cls) n.c
 
 // Token: nothing shows until a contract address is set in config.js.
 $$('[data-ticker]').forEach((n) => { n.textContent = CONFIG.ticker; });
-if (CONFIG.ca) $$('[data-ca]').forEach((n) => { n.hidden = false; n.textContent = CONFIG.ca; n.title = 'Copy contract address'; n.onclick = async () => { try { await navigator.clipboard.writeText(CONFIG.ca); n.textContent = 'Address copied'; } catch { n.textContent = CONFIG.ca; } setTimeout(() => { n.textContent = CONFIG.ca; }, 1500); }; });
+if (CONFIG.ca) $$('[data-ca]').forEach((n) => {
+  const label = document.createElement('b'), text = document.createElement('span'); label.textContent = 'CA'; text.textContent = CONFIG.ca;
+  n.replaceChildren(label, text); n.hidden = false; n.title = 'Copy contract address';
+  n.onclick = async () => { try { await navigator.clipboard.writeText(CONFIG.ca); label.textContent = 'Copied'; } catch { getSelection().selectAllChildren(text); } setTimeout(() => { label.textContent = 'CA'; }, 1500); };
+});
 if (CONFIG.ca && CONFIG.buyUrl) { $$('[data-buy]').forEach((n) => { n.hidden = false; n.href = CONFIG.buyUrl; n.textContent = 'Buy ' + CONFIG.ticker; }); $$('[data-prebuy]').forEach((n) => { n.hidden = true; }); }
 if (CONFIG.xUrl) $$('[data-x]').forEach((n) => { n.hidden = false; n.href = CONFIG.xUrl; });
 
