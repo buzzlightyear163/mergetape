@@ -1,4 +1,4 @@
-# Merge Tape
+# Metachain
 
 Three chains. One history.
 
@@ -10,7 +10,7 @@ cheapest to post data on right now.
 - `api/blocks.js` reads the three public RPC endpoints and returns the newest blocks.
 - `public/js/merge.js` is the ordering rule. `npm test` checks it.
 - `api/cost.js` and `public/js/cost.js` work out the cost meter.
-- `public/js/tape.js` draws the tape.
+- `public/js/tape.js` draws the merge.
 - `public/js/config.js` holds the ticker, contract address and links.
 
 Optional environment variables: `ETH_RPC_URL`, `CELESTIA_RPC_URL`, `SOLANA_RPC_URL`.

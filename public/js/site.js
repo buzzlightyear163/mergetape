@@ -16,7 +16,7 @@ if (canvas || table || stats) {
   const feed = new Feed(); window.feed = feed;
   const note = () => {
     const bad = Object.keys(feed.errors).map((k) => CHAINS[k].name);
-    return feed.mode === 'live' ? (bad.length ? 'Waiting for ' + bad.join(' and ') + '. The other blocks are live.' : 'Live. Blocks join the tape after 12 seconds.')
+    return feed.mode === 'live' ? (bad.length ? 'Waiting for ' + bad.join(' and ') + '. The other blocks are live.' : 'Live. Blocks join the line after 12 seconds.')
       : feed.mode === 'recorded' ? 'Live feed unreachable. Playing Ethereum and Celestia blocks from 27 December 2026. Solana slots are simulated.'
         : feed.mode === 'stalled' ? 'Live feed paused. Trying again.' : 'Connecting to three chains.';
   };
@@ -30,7 +30,7 @@ function details(b, box) {
   const c = CHAINS[b.chain]; box.replaceChildren(); box.hidden = false;
   const h = el('h3'); h.append(el('span', 'dot ' + b.chain), document.createTextNode(b.sim ? 'Simulated Solana slot' : c.name + ' ' + num(b.id))); box.append(h);
   const dl = el('dl'), row = (k, v) => { const d = el('dd', '', v); dl.append(el('dt', '', k), d); return d; };
-  row('Place on the tape', num(b.position) + (b.late ? ', arrived late' : ''));
+  row('Place in the line', num(b.position) + (b.late ? ', arrived late' : ''));
   row('Block time', clock(b.t) + ' UTC');
   if (b.chain === 'eth') { row('Transactions', num(b.tx)); row('Gas used', b.gas + '%'); row('Data blobs', num(b.blobs)); }
   if (b.chain === 'cel') { row('Transactions', num(b.tx)); row('Data posted', size(b.bytes)); }
@@ -99,7 +99,7 @@ function explorer(feed) {
       out.length = 0; const left = { eth: 2, cel: 4, sol: 4 };
       for (let i = src.length - 1; i >= 0 && out.length < max; i--) if (left[src[i].chain]-- > 0) out.push(src[i]);
     }
-    $('#none').hidden = !!out.length; $('#none').textContent = src.length ? 'No block on the tape matches that. The tape holds blocks merged since you opened this page.' : 'The first blocks arrive in a few seconds.';
+    $('#none').hidden = !!out.length; $('#none').textContent = src.length ? 'No block in the list matches that. It holds blocks merged since you opened this page.' : 'The first blocks arrive in a few seconds.';
     table.replaceChildren(...out.map((b) => {
       const c = CHAINS[b.chain], tr = el('tr', b.chain + '-row'), td = (cls, t) => { const n = el('td', cls, t); tr.append(n); return n; };
       td('pos', num(b.position)); td('ch').append(el('span', 'dot ' + b.chain), document.createTextNode(c.name));
