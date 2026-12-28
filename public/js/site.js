@@ -119,8 +119,10 @@ for (const n of $$('[data-post]')) {
   const f = n.querySelector('iframe');
   addEventListener('message', (e) => {
     if (e.origin !== 'https://platform.twitter.com' || e.source !== f.contentWindow) return;
+    // Any message means X loaded. Off screen it holds back its height, so start from the text card's.
+    if (!n.classList.contains('ready')) { f.style.height = n.offsetHeight + 90 + 'px'; n.classList.add('ready'); }
     const m = e.data?.['twttr.embed']; const h = m?.method === 'twttr.private.resize' && m.params?.[0]?.height;
-    if (h > 80) { f.style.height = h + 'px'; n.classList.add('ready'); }
+    if (h > 80) f.style.height = h + 'px';
   });
   f.src = f.src; // the first size message may have come before this script ran
   fetch('/api/tweet?id=' + n.dataset.post).then((r) => (r.ok ? r.json() : null)).then((t) => {
