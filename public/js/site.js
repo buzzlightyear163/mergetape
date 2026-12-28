@@ -114,14 +114,16 @@ function explorer(feed) {
   feed.addEventListener('tape', () => { if (!paused) draw(); }); draw();
 }
 
-// Toly's posts, shown by X itself. The plain links stay if X is blocked.
-const posts = $$('[data-post]');
-if (posts.length) {
-  const io = new IntersectionObserver((e) => {
-    if (!e.some((x) => x.isIntersecting)) return; io.disconnect();
-    const s = document.createElement('script'); s.src = 'https://platform.twitter.com/widgets.js'; s.async = true;
-    s.onload = () => window.twttr.ready((t) => posts.forEach((n) => { const f = n.firstElementChild; t.widgets.createTweet(n.dataset.post, n, { dnt: true, conversation: 'none', align: 'left' }).then((w) => { if (w) f.hidden = true; }); }));
-    document.head.append(s);
-  }, { rootMargin: '600px' });
-  io.observe(posts[0]);
+// Toly's posts, shown in X's own embed. If X is blocked, the card below it shows the same post as text.
+for (const n of $$('[data-post]')) {
+  const f = n.querySelector('iframe');
+  addEventListener('message', (e) => {
+    if (e.origin !== 'https://platform.twitter.com' || e.source !== f.contentWindow) return;
+    const m = e.data?.['twttr.embed']; const h = m?.method === 'twttr.private.resize' && m.params?.[0]?.height;
+    if (h > 80) { f.style.height = h + 'px'; n.classList.add('ready'); }
+  });
+  f.src = f.src; // the first size message may have come before this script ran
+  fetch('/api/tweet?id=' + n.dataset.post).then((r) => (r.ok ? r.json() : null)).then((t) => {
+    if (!t) return; n.querySelector('p').textContent = t.text; n.querySelector('span').textContent = t.date;
+  }).catch(() => {});
 }

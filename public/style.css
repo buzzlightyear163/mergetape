@@ -49,8 +49,11 @@ h1{font-size:clamp(46px,5.9vw,88px);line-height:1;letter-spacing:-.045em}
 /* sections */
 .sec{padding-block:clamp(72px,9vw,136px)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px clamp(32px,6vw,96px);align-items:start}
-.post{display:grid;gap:14px}.post twitter-widget,.post .twitter-tweet{margin:0!important}
-.quote{background:#fff;border-radius:12px;padding:28px;text-decoration:none;display:block}.quote p{font-size:24px;line-height:1.3;letter-spacing:-.02em}.quote span{display:block;margin-top:14px;font-size:15px;color:var(--soft)}
+.tweet{position:relative;max-width:550px;width:100%;justify-self:end}
+.tweet iframe{position:absolute;inset:0 auto auto 0;width:100%;height:320px;border:0;opacity:0;pointer-events:none;color-scheme:light}
+.tweet.ready iframe{position:static;display:block;opacity:1;pointer-events:auto}.tweet.ready .quote{display:none}
+.post{display:grid}
+.quote{background:#fff;border:1px solid #cfd9de;border-radius:12px;padding:18px;text-decoration:none;display:block;font-size:16px;line-height:1.3;color:#0f1419}.quote:hover{color:#0f1419}.quote b,.quote i{display:block;font-style:normal}.quote i,.quote span{color:#536471}.quote p{font-size:20px;line-height:1.25;margin:14px 0 10px;white-space:pre-line}
 .rule{background:var(--panel)}
 .steps{margin-top:clamp(36px,5vw,64px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px clamp(24px,4vw,64px)}
 .steps svg{width:100%;height:auto;display:block;margin-bottom:22px}.steps p{margin-top:8px;color:var(--soft)}
